@@ -1,0 +1,62 @@
+const router = require('express').Router();
+const db = require('../config/db');
+const { authenticate, requireAdmin } = require('../middleware/auth');
+
+router.use(authenticate, requireAdmin);
+
+router.get('/metrics', async (req, res, next) => {
+  try {
+    const result = await db.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM outage_reports WHERE is_removed=FALSE) AS total_reports,
+        (SELECT COUNT(DISTINCT city || '|' || neighborhood)::int FROM outage_reports WHERE status='outage' AND is_removed=FALSE AND reported_at > NOW()-INTERVAL '24 hours') AS active_outage_areas,
+        (SELECT COUNT(*)::int FROM users) AS registered_users
+    `);
+    res.json({ success: true, metrics: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.patch('/reports/:id', async (req, res, next) => {
+  try {
+    const { isVerified, isRemoved } = req.body;
+    if (typeof isVerified !== 'boolean' && typeof isRemoved !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'Provide isVerified or isRemoved as a boolean.' });
+    }
+    const result = await db.query(
+      `UPDATE outage_reports SET
+       is_verified=COALESCE($1,is_verified),is_removed=COALESCE($2,is_removed)
+       WHERE id=$3 RETURNING id,is_verified,is_removed`,
+      [typeof isVerified === 'boolean' ? isVerified : null, typeof isRemoved === 'boolean' ? isRemoved : null, Number(req.params.id)]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Report not found.' });
+    res.json({ success: true, report: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.post('/advisories', async (req, res, next) => {
+  try {
+    const { title, content, category = 'safety', isPublished = true } = req.body;
+    if (!title?.trim() || !content?.trim()) return res.status(400).json({ success: false, message: 'Title and content are required.' });
+    const result = await db.query(
+      'INSERT INTO advisories(title,content,category,is_published,author_id) VALUES($1,$2,$3,$4,$5) RETURNING *',
+      [title.trim(), content.trim(), category, Boolean(isPublished), req.user.id]
+    );
+    res.status(201).json({ success: true, advisory: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+router.put('/advisories/:id', async (req, res, next) => {
+  try {
+    const { title, content, category, isPublished } = req.body;
+    const result = await db.query(
+      `UPDATE advisories SET title=COALESCE($1,title),content=COALESCE($2,content),
+       category=COALESCE($3,category),is_published=COALESCE($4,is_published),updated_at=NOW()
+       WHERE id=$5 RETURNING *`,
+      [title ?? null, content ?? null, category ?? null, typeof isPublished === 'boolean' ? isPublished : null, Number(req.params.id)]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Advisory not found.' });
+    res.json({ success: true, advisory: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+module.exports = router;
