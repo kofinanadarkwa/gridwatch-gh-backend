@@ -2,6 +2,15 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
+const rateLimit = require('express-rate-limit');
+
+const adminRegistrationLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many admin registration attempts. Please try again later.' }
+});
 const { authenticate } = require('../middleware/auth');
 
 function makeToken(user) {
@@ -48,7 +57,7 @@ router.post('/register', async (req, res, next) => {
 
 // Admin access is granted only when the server-side registration code matches.
 // The code is never shipped to the browser or stored in the database.
-router.post('/register-admin', async (req, res, next) => {
+router.post('/register-admin', adminRegistrationLimit, async (req, res, next) => {
   try {
     const { fullName, email, password, adminCode, city = '', neighborhood = '', backupSetup = 'none' } = req.body;
     const configuredCode = process.env.ADMIN_REGISTRATION_CODE;
