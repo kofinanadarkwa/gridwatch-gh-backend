@@ -83,7 +83,7 @@ Apply `database/schema.sql` once to the production database. Keep secrets in Ren
 - Frontend: https://kofinanadarkwa.github.io/gridwatch-gh-frontend/
 
 ## AI accountability and attribution
-I only used Chatgpt for the code. I tested everything myself,
+I only used Chatgpt for the code. I tested everything myself. I had to decide between using vscode to execute the powershell command or powershell itself.
 
 ## Submission checklist
 - [ ] Install dependencies and run the API locally.
