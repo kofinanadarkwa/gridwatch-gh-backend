@@ -40,17 +40,30 @@ Never commit `.env` or share its values publicly.
 
 Send authenticated requests with `Authorization: Bearer <token>`.
 
-## Registering the first administrator
+## First-administrator setup (read before sharing the website)
 
-1. Open the deployed website and choose **Log in**.
-2. Select **Register as admin**.
-3. Enter the administrator's name, email, password and profile details. No shared code is required.
-4. The backend checks whether an administrator already exists. If not, it creates the first admin account and signs that person in.
-5. Once the first admin exists, further admin-registration attempts are rejected. The administrator can then log in normally.
+GridWatch GH uses a **first-admin-only bootstrap process**. There is no public admin code, and visitors cannot select an admin role during ordinary registration.
 
-The setup endpoint is rate-limited and uses a database transaction lock so simultaneous setup attempts cannot create multiple first administrators. Because the first-admin setup is intentionally open, complete it promptly after deployment and share the setup link only with the intended lecturer until the account is created. Standard public registration always creates a normal user account; the browser cannot choose its own role.
+**Who should register:** the lecturer/teacher who will evaluate the project should create the first administrator account. The project owner should send the live website link directly to that teacher and should not post or distribute it publicly until the first-admin account has been created.
 
-If the first administrator account must be replaced, a trusted database administrator can promote the intended account manually:
+**Teacher's steps**
+1. Open the live frontend: https://kofinanadarkwa.github.io/gridwatch-gh-frontend/
+2. Click **Log in**.
+3. In the login dialog, click **Register as admin**.
+4. Enter the teacher's name, email, password and profile details, then submit.
+5. The teacher should be signed in automatically. The **Admin** navigation item and dashboard should now be available.
+6. For later visits, use **Log in** with the same email and password. Do not register again.
+
+**How the restriction works**
+- The backend checks the PostgreSQL database before creating an administrator.
+- If no administrator exists, the first registration creates the admin account.
+- After an admin exists, the endpoint rejects every further first-admin registration attempt with HTTP `409 Conflict`.
+- The check and account creation run inside a transaction protected by a PostgreSQL advisory lock, preventing two simultaneous requests from both becoming the first admin.
+- Normal **Create an account** registration always assigns the `user` role. The frontend cannot grant itself administrator privileges.
+
+**Important deployment note:** this first-admin setup is deliberately open only while the database has no administrator. Anyone who can access the website during that short setup window could attempt to register first. Therefore, share the URL directly and only with the intended teacher until their registration succeeds. If an administrator already exists, use that account to log in; the first-admin registration route is not a password-reset or additional-admin feature.
+
+If the first administrator account ever needs to be replaced, a trusted database administrator must deliberately promote the intended account after verifying its identity:
 `UPDATE users SET role='admin' WHERE email='the-intended-email@example.com';`
 
 ## Deployment (Render)
