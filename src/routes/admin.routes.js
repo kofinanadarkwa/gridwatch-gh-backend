@@ -18,6 +18,26 @@ router.get('/metrics', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+router.get('/reports', async (req, res, next) => {
+  try {
+    // Moderators need removed reports too, so they can review the full history
+    // and restore a report if it was taken down by mistake.
+    const result = await db.query(`
+      SELECT r.id,r.city,r.neighborhood,r.status,r.estimated_duration,r.notes,
+        r.is_verified,r.is_removed,r.reported_at,u.full_name AS reporter,
+        COUNT(c.id)::int AS confirmation_count
+      FROM outage_reports r
+      JOIN users u ON u.id=r.user_id
+      LEFT JOIN report_confirmations c ON c.report_id=r.id
+      GROUP BY r.id,u.full_name
+      ORDER BY r.reported_at DESC
+      LIMIT 200
+    `);
+    res.json({ success: true, reports: result.rows });
+  } catch (error) { next(error); }
+});
+
 router.patch('/reports/:id', async (req, res, next) => {
   try {
     const reportId = Number(req.params.id);
