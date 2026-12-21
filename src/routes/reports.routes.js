@@ -43,6 +43,9 @@ router.post('/:id/confirm', authenticate, async (req, res, next) => {
     if (!Number.isSafeInteger(reportId) || reportId < 1) return res.status(400).json({ success: false, message: 'Invalid report ID.' });
     const report = await db.query('SELECT id FROM outage_reports WHERE id=$1 AND is_removed=FALSE', [reportId]);
     if (!report.rowCount) return res.status(404).json({ success: false, message: 'Report not found.' });
+
+    // The unique constraint on (report_id, user_id) makes repeated clicks safe:
+    // one account can confirm a report only once.
     await db.query(
       'INSERT INTO report_confirmations(report_id,user_id) VALUES($1,$2) ON CONFLICT(report_id,user_id) DO NOTHING',
       [reportId, req.user.id]
