@@ -1,0 +1,71 @@
+const router = require('express').Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const db = require('../config/db');
+const { authenticate } = require('../middleware/auth');
+
+function makeToken(user) {
+  return jwt.sign({ id: user.id, email: user.email, role: user.role }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+  });
+}
+
+router.post('/register', async (req, res, next) => {
+  try {
+    const { fullName, email, password, city = '', neighborhood = '', backupSetup = 'none' } = req.body;
+    if (!fullName?.trim() || !email?.trim() || !password) return res.status(400).json({ success: false, message: 'Full name, email and password are required.' });
+    if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await db.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+    if (existing.rowCount) return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+    const passwordHash = await bcrypt.hash(password, 12);
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        'INSERT INTO users(full_name,email,password_hash) VALUES($1,$2,$3) RETURNING id,full_name,email,role',
+        [fullName.trim(), normalizedEmail, passwordHash]
+      );
+      const user = inserted.rows[0];
+      await client.query(
+        'INSERT INTO profiles(user_id,city,neighborhood,backup_setup) VALUES($1,$2,$3,$4)',
+        [user.id, city.trim(), neighborhood.trim(), backupSetup]
+      );
+      await client.query('COMMIT');
+      res.status(201).json({ success: true, token: makeToken(user), user });
+    } catch (error) {
+      await client.query('ROLLBACK'); throw error;
+    } finally { client.release(); }
+  } catch (error) { next(error); }
+});
+
+router.post('/login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) return res.status(400).json({ success: false, message: 'Email and password are required.' });
+    const result = await db.query(
+      'SELECT id,full_name,email,password_hash,role FROM users WHERE email=$1',
+      [email.trim().toLowerCase()]
+    );
+    const user = result.rows[0];
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ success: false, message: 'Incorrect email or password.' });
+    }
+    delete user.password_hash;
+    res.json({ success: true, token: makeToken(user), user });
+  } catch (error) { next(error); }
+});
+
+router.get('/me', authenticate, async (req, res, next) => {
+  try {
+    const result = await db.query(
+      `SELECT u.id,u.full_name,u.email,u.role,p.city,p.neighborhood,p.backup_setup,p.backup_notes
+       FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=$1`,
+      [req.user.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Account not found.' });
+    res.json({ success: true, user: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+module.exports = router;
