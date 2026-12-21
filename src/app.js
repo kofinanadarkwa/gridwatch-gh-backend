@@ -13,7 +13,6 @@ app.use(cors({
 }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
-
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
@@ -22,26 +21,20 @@ app.use('/api', rateLimit({
 }));
 
 app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'GridWatch GH API is running.',
-    timestamp: new Date().toISOString()
-  });
+  res.status(200).json({ success: true, message: 'GridWatch GH API is running.', timestamp: new Date().toISOString() });
 });
 
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: 'The requested API endpoint was not found.'
-  });
-});
+app.use('/api/auth', require('./routes/auth.routes'));
+app.use('/api/profile', require('./routes/profile.routes'));
+app.use('/api/reports', require('./routes/reports.routes'));
+app.use('/api/tips', require('./routes/tips.routes'));
+app.use('/api/advisories', require('./routes/advisories.routes'));
+app.use('/api/admin', require('./routes/admin.routes'));
 
+app.use((req, res) => res.status(404).json({ success: false, message: 'The requested API endpoint was not found.' }));
 app.use((error, req, res, next) => {
   console.error(error);
-  res.status(error.status || 500).json({
-    success: false,
-    message: error.status ? error.message : 'An unexpected server error occurred.'
-  });
+  res.status(error.status || 500).json({ success: false, message: error.status ? error.message : 'An unexpected server error occurred.' });
 });
 
 module.exports = app;
