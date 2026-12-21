@@ -66,7 +66,9 @@ router.post('/register-admin', adminRegistrationLimit, async (req, res, next) =>
     if (!configuredCode) {
       return res.status(503).json({ success: false, message: 'Admin registration is not configured. Please contact the project administrator.' });
     }
-    if (typeof adminCode !== 'string' || adminCode.length !== configuredCode.length || !require('crypto').timingSafeEqual(Buffer.from(adminCode), Buffer.from(configuredCode))) {
+    const suppliedCode = typeof adminCode === 'string' ? Buffer.from(adminCode) : Buffer.alloc(0);
+    const expectedCode = Buffer.from(configuredCode);
+    if (suppliedCode.length !== expectedCode.length || !require('crypto').timingSafeEqual(suppliedCode, expectedCode)) {
       return res.status(403).json({ success: false, message: 'The admin registration code is incorrect.' });
     }
     if (!fullName?.trim() || !email?.trim() || !password) {
