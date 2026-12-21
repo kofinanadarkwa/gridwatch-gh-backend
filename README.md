@@ -17,6 +17,8 @@ REST API for the GridWatch GH community power outage log and backup planner. Bui
 
 Never commit `.env` or share its values publicly.
 
+Standard users can permanently delete their accounts through the profile page. The database cascades deletion to their profile, outage reports, report confirmations and tip bookmarks. Admin accounts are protected from self-deletion in the interface and API so the moderation account is not accidentally lost.
+
 ## API endpoints
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
@@ -26,6 +28,7 @@ Never commit `.env` or share its values publicly.
 | POST | /api/auth/login | Public | Login |
 | GET | /api/auth/me | User | Current account |
 | GET, PUT | /api/profile | User | Read/update profile |
+| DELETE | /api/profile/account | Standard user | Permanently delete account and associated personal data |
 | GET | /api/reports | Public | Search/filter reports |
 | POST | /api/reports | User | Create report |
 | POST | /api/reports/:id/confirm | User | Confirm report |
@@ -78,7 +81,7 @@ Create a Web Service from this repository. Build command: `npm install`. Start c
 Complete the personal reflection truthfully before submission. Record tools used, tasks they assisted with, what you personally changed and verified, and a 2–3 sentence reflection about a bug or design choice you resolved. Do not claim tests you did not perform. You are responsible for understanding and verifying every line of code.
 
 ## Feature checklist
-- [ ] Registration, login and profile editing.
+- [ ] Registration, login, profile editing and standard-user account deletion.
 - [ ] Create/search/filter outage reports and confirm reports.
 - [ ] Safety tips, category filtering and user bookmarks.
 - [ ] Published community advisories.
