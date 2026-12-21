@@ -46,6 +46,53 @@ router.post('/register', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Admin access is granted only when the server-side registration code matches.
+// The code is never shipped to the browser or stored in the database.
+router.post('/register-admin', async (req, res, next) => {
+  try {
+    const { fullName, email, password, adminCode, city = '', neighborhood = '', backupSetup = 'none' } = req.body;
+    const configuredCode = process.env.ADMIN_REGISTRATION_CODE;
+    const validBackupSetups = ['inverter', 'solar', 'power_bank', 'generator', 'none', 'other'];
+
+    if (!configuredCode) {
+      return res.status(503).json({ success: false, message: 'Admin registration is not configured. Please contact the project administrator.' });
+    }
+    if (typeof adminCode !== 'string' || adminCode.length !== configuredCode.length || !require('crypto').timingSafeEqual(Buffer.from(adminCode), Buffer.from(configuredCode))) {
+      return res.status(403).json({ success: false, message: 'The admin registration code is incorrect.' });
+    }
+    if (!fullName?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({ success: false, message: 'Full name, email and password are required.' });
+    }
+    if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+    if (!validBackupSetups.includes(backupSetup)) return res.status(400).json({ success: false, message: 'Choose a valid backup setup.' });
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existing = await db.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+    if (existing.rowCount) return res.status(409).json({ success: false, message: 'An account with this email already exists. Try logging in instead.' });
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const client = await db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        "INSERT INTO users(full_name,email,password_hash,role) VALUES($1,$2,$3,'admin') RETURNING id,full_name,email,role",
+        [fullName.trim(), normalizedEmail, passwordHash]
+      );
+      const user = inserted.rows[0];
+      await client.query(
+        'INSERT INTO profiles(user_id,city,neighborhood,backup_setup) VALUES($1,$2,$3,$4)',
+        [user.id, city.trim(), neighborhood.trim(), backupSetup]
+      );
+      await client.query('COMMIT');
+      res.status(201).json({ success: true, token: makeToken(user), user });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+      throw error;
+    } finally { client.release(); }
+  } catch (error) { next(error); }
+});
+
 router.post('/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
