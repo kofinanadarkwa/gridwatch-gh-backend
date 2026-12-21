@@ -49,7 +49,7 @@ Send authenticated requests with `Authorization: Bearer <token>`.
 
 GridWatch GH uses a **first-admin-only bootstrap process**. There is no public admin code, and ordinary registration always assigns the `user` role.
 
-**The one evaluating the project should create the first administrator account:**
+**There is already an Admin account created:**
 1. Open https://kofinanadarkwa.github.io/gridwatch-gh-frontend/
 2. Click **Log in**, then **Register as admin**.
 3. Enter the evaluater's name, email, password and profile details.
