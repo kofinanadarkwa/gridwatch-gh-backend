@@ -22,6 +22,27 @@ router.get('/', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+
+router.get('/areas/summary', async (req, res, next) => {
+  try {
+    // Summaries use recent, visible community reports so old updates do not
+    // make an area look as though its current power status is still unchanged.
+    const result = await db.query(`
+      SELECT city, neighborhood,
+        COUNT(*)::int AS report_count,
+        COUNT(*) FILTER (WHERE status='outage')::int AS outage_count,
+        COUNT(*) FILTER (WHERE status='power_on')::int AS power_on_count,
+        COUNT(*) FILTER (WHERE status='low_voltage')::int AS low_voltage_count,
+        MAX(reported_at) AS latest_reported_at
+      FROM outage_reports
+      WHERE is_removed=FALSE AND reported_at >= NOW()-INTERVAL '7 days'
+      GROUP BY city, neighborhood
+      ORDER BY outage_count DESC, latest_reported_at DESC, city, neighborhood
+    `);
+    res.json({ success: true, areas: result.rows });
+  } catch (error) { next(error); }
+});
+
 router.post('/', authenticate, async (req, res, next) => {
   try {
     const { city, neighborhood, status, estimatedDuration = '', notes = '' } = req.body;
