@@ -61,6 +61,16 @@ router.patch('/reports/:id', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.get('/advisories', async (req, res, next) => {
+  try {
+    // Admins need both published and draft notices so they can manage every advisory.
+    const result = await db.query(
+      'SELECT id,title,content,category,is_published,created_at,updated_at FROM advisories ORDER BY created_at DESC'
+    );
+    res.json({ success: true, advisories: result.rows });
+  } catch (error) { next(error); }
+});
+
 router.post('/advisories', async (req, res, next) => {
   try {
     const { title, content, category = 'safety', isPublished = true } = req.body;
