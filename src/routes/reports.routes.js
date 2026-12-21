@@ -65,13 +65,22 @@ router.post('/:id/confirm', authenticate, async (req, res, next) => {
     const report = await db.query('SELECT id FROM outage_reports WHERE id=$1 AND is_removed=FALSE', [reportId]);
     if (!report.rowCount) return res.status(404).json({ success: false, message: 'Report not found.' });
 
-    // The unique constraint on (report_id, user_id) makes repeated clicks safe:
-    // one account can confirm a report only once.
-    await db.query(
-      'INSERT INTO report_confirmations(report_id,user_id) VALUES($1,$2) ON CONFLICT(report_id,user_id) DO NOTHING',
+    // Return the inserted row so a duplicate can be reported explicitly.
+    // The database unique constraint remains the final protection against
+    // two near-simultaneous confirmation requests from the same account.
+    const confirmation = await db.query(
+      'INSERT INTO report_confirmations(report_id,user_id) VALUES($1,$2) ON CONFLICT(report_id,user_id) DO NOTHING RETURNING id',
       [reportId, req.user.id]
     );
-    res.json({ success: true, message: 'Report confirmed.' });
+
+    if (!confirmation.rowCount) {
+      return res.status(409).json({
+        success: false,
+        message: 'You have already confirmed this report. Each account can confirm a report only once.'
+      });
+    }
+
+    res.status(201).json({ success: true, message: 'Thanks for confirming this report.' });
   } catch (error) { next(error); }
 });
 
