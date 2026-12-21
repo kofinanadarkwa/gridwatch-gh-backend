@@ -13,14 +13,21 @@ function makeToken(user) {
 router.post('/register', async (req, res, next) => {
   try {
     const { fullName, email, password, city = '', neighborhood = '', backupSetup = 'none' } = req.body;
+    const validBackupSetups = ['inverter', 'solar', 'power_bank', 'generator', 'none', 'other'];
     if (!fullName?.trim() || !email?.trim() || !password) return res.status(400).json({ success: false, message: 'Full name, email and password are required.' });
     if (password.length < 8) return res.status(400).json({ success: false, message: 'Password must be at least 8 characters.' });
+    if (!validBackupSetups.includes(backupSetup)) return res.status(400).json({ success: false, message: 'Choose a valid backup setup.' });
+
     const normalizedEmail = email.trim().toLowerCase();
     const existing = await db.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
     if (existing.rowCount) return res.status(409).json({ success: false, message: 'An account with this email already exists.' });
+
+    // Passwords are stored as slow hashes, never as readable text.
     const passwordHash = await bcrypt.hash(password, 12);
     const client = await db.pool.connect();
     try {
+      // The account and its profile belong together. A transaction prevents
+      // an account being left behind if profile creation fails.
       await client.query('BEGIN');
       const inserted = await client.query(
         'INSERT INTO users(full_name,email,password_hash) VALUES($1,$2,$3) RETURNING id,full_name,email,role',
