@@ -68,4 +68,37 @@ router.put('/', authenticate, async (req, res, next) => {
   }
 });
 
+
+// Account deletion is permanent. Foreign-key cascades remove the user's profile,
+// reports, confirmations and bookmarks; authored public content keeps its history
+// where the schema uses ON DELETE SET NULL.
+router.delete('/account', authenticate, async (req, res, next) => {
+  if (req.user.role === 'admin') {
+    return res.status(403).json({
+      success: false,
+      message: 'Administrator accounts cannot be deleted from the profile page. Contact the project owner to arrange an admin handover first.'
+    });
+  }
+
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const deleted = await client.query(
+      "DELETE FROM users WHERE id=$1 AND role='user' RETURNING id",
+      [req.user.id]
+    );
+    if (!deleted.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Account not found or no longer available.' });
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, message: 'Your account and associated personal data have been deleted.' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;
