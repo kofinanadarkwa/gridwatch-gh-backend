@@ -120,8 +120,17 @@ router.post('/login', async (req, res, next) => {
       [email.trim().toLowerCase()]
     );
     const user = result.rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-      return res.status(401).json({ success: false, message: 'Incorrect email or password.' });
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Account not found. Please register to join GridWatch GH.'
+      });
+    }
+    if (!(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({
+        success: false,
+        message: 'Incorrect password. Please try again.'
+      });
     }
     delete user.password_hash;
     res.json({ success: true, token: makeToken(user), user });
