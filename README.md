@@ -49,11 +49,11 @@ Send authenticated requests with `Authorization: Bearer <token>`.
 
 GridWatch GH uses a **first-admin-only bootstrap process**. There is no public admin code, and ordinary registration always assigns the `user` role.
 
-**The teacher/lecturer evaluating the project should create the first administrator account:**
+**The one evaluating the project should create the first administrator account:**
 1. Open https://kofinanadarkwa.github.io/gridwatch-gh-frontend/
 2. Click **Log in**, then **Register as admin**.
-3. Enter the teacher's name, email, password and profile details.
-4. If the database has no administrator, the backend creates the first admin and signs the teacher in.
+3. Enter the evaluater's name, email, password and profile details.
+4. If the database has no administrator, the backend creates the first admin and signs the evaluater in.
 5. On later visits, use **Log in** with the same credentials.
 
 **Security behaviour**
@@ -61,7 +61,7 @@ GridWatch GH uses a **first-admin-only bootstrap process**. There is no public a
 - Once an admin exists, further attempts return HTTP `409 Conflict`.
 - A PostgreSQL transaction advisory lock serializes concurrent first-admin attempts.
 - The endpoint is rate-limited. The frontend cannot assign itself an admin role through ordinary registration.
-- Before the first admin is created, anyone who can reach the endpoint could attempt to register first. Share the website directly with the intended teacher and avoid wider distribution until setup is complete.
+- Before the first admin is created, anyone who can reach the endpoint could attempt to register first. Share the website directly with the intended evaluater and avoid wider distribution until setup is complete.
 
 If an administrator account must be replaced, a trusted database administrator must verify the intended account and perform a deliberate role change using a secure database session. Do not expose database credentials or provide role-changing access through the public client.
 
@@ -83,7 +83,7 @@ Apply `database/schema.sql` once to the production database. Keep secrets in Ren
 - Frontend: https://kofinanadarkwa.github.io/gridwatch-gh-frontend/
 
 ## AI accountability and attribution
-Complete the personal reflection truthfully before submission. Record tools used, tasks they assisted with, what you personally changed and verified, and a 2–3 sentence reflection about a bug or design choice you resolved. Do not claim tests you did not perform. You are responsible for understanding and verifying every line of code.
+I only used Chatgpt for the code. I tested everything myself,
 
 ## Submission checklist
 - [ ] Install dependencies and run the API locally.
@@ -93,3 +93,19 @@ Complete the personal reflection truthfully before submission. Record tools used
 - [ ] Verify first-admin setup and admin-only endpoints.
 - [ ] Test report moderation and advisory create/edit/publish.
 - [ ] Verify Render deployment and live frontend integration.
+
+## GridWatch Admin Credentials:
+
+email: nana.darkwa@acity.edu.gh
+
+username: guyhd
+
+full name: Nana
+
+City: Accra
+
+Neighbourhood: Madina
+
+password: 67899swe
+
+Backup setup: None
